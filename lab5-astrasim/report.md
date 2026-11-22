@@ -1,7 +1,5 @@
 # Lab 5: Simulators Part II (Astra-Sim)
 
-CS2470 Advanced Computer Architecture, Fall 2026 · @noa · Nov 16, 2026
-
 Lab instructions: [Simulators Part II, Astra-Sim (Google Doc)](https://docs.google.com/document/d/1ax36L7ZgWKiysm1iY2KLCzsGJ7xxu8yGjIKTo4PFKz0/edit?usp=sharing)
 
 Code and data: [github.com/noas-ark/cs2470-adv-comp-architecture/tree/main/lab5-astrasim](https://github.com/noas-ark/cs2470-adv-comp-architecture/tree/main/lab5-astrasim)
