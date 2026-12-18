@@ -1,0 +1,138 @@
++ cd /shared/home/nos673/workspace/simulators_part_3
++ source /shared/home/nos673/169291/accel-sim/activate.sh
+++ export ACCEL_SIM_HOME=/shared/courseSharedFolders/169291outer/169291/accel-sim
+++ ACCEL_SIM_HOME=/shared/courseSharedFolders/169291outer/169291/accel-sim
+++ export PATH=/shared/courseSharedFolders/169291outer/169291/accel-sim/bin:/shared/courseSharedFolders/169291outer/169291/accel-sim/bin:/shared/home/nos673/.local/bin:/opt/amazon/openmpi/bin:/opt/amazon/efa/bin:/shared/home/nos673/.local/bin:/shared/home/nos673/miniforge3/bin:/shared/home/nos673/miniforge3/condabin:/opt/amazon/openmpi/bin:/opt/amazon/efa/bin:/usr/share/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/sbin:/bin:/opt/aws/bin:/opt/parallelcluster/pyenv/versions/3.14.2/envs/awsbatch_virtualenv/bin:/opt/slurm/bin:/opt/parallelcluster/pyenv/versions/3.14.2/envs/awsbatch_virtualenv/bin:/opt/slurm/bin:/shared/software/bin
+++ PATH=/shared/courseSharedFolders/169291outer/169291/accel-sim/bin:/shared/courseSharedFolders/169291outer/169291/accel-sim/bin:/shared/home/nos673/.local/bin:/opt/amazon/openmpi/bin:/opt/amazon/efa/bin:/shared/home/nos673/.local/bin:/shared/home/nos673/miniforge3/bin:/shared/home/nos673/miniforge3/condabin:/opt/amazon/openmpi/bin:/opt/amazon/efa/bin:/usr/share/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/sbin:/bin:/opt/aws/bin:/opt/parallelcluster/pyenv/versions/3.14.2/envs/awsbatch_virtualenv/bin:/opt/slurm/bin:/opt/parallelcluster/pyenv/versions/3.14.2/envs/awsbatch_virtualenv/bin:/opt/slurm/bin:/shared/software/bin
++ hostname
+general-dy-general-cr-1
++ date
+Thu Dec 17 23:19:09 UTC 2026
++ ./run-sweep.sh
+Running gemv with 0.78125 MiB L2...
+Complete; host elapsed seconds: 26
+gpu_tot_sim_cycle = 20293
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     626.5425
+Running gemv with 1.5625 MiB L2...
+Complete; host elapsed seconds: 24
+gpu_tot_sim_cycle = 16316
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     779.2612
+Running gemv with 3.125 MiB L2...
+Complete; host elapsed seconds: 23
+gpu_tot_sim_cycle = 16082
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     790.5998
+Running gemv with 6.25 MiB L2...
+Complete; host elapsed seconds: 23
+gpu_tot_sim_cycle = 15863
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     801.5146
+Running gemv with 12.5 MiB L2...
+Complete; host elapsed seconds: 20
+gpu_tot_sim_cycle = 15112
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     841.3464
+Running gemv with 25 MiB L2...
+Complete; host elapsed seconds: 19
+gpu_tot_sim_cycle = 14703
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     864.7505
+Running gemv with 50 MiB L2...
+Complete; host elapsed seconds: 20
+gpu_tot_sim_cycle = 14703
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     864.7505
+Running gemv with 100 MiB L2...
+Complete; host elapsed seconds: 20
+gpu_tot_sim_cycle = 14703
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     864.7505
+Running gemm with 0.78125 MiB L2...
+Complete; host elapsed seconds: 107
+gpu_tot_sim_cycle = 18441
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2122.7935
+Running gemm with 1.5625 MiB L2...
+Complete; host elapsed seconds: 100
+gpu_tot_sim_cycle = 17712
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2210.1643
+Running gemm with 3.125 MiB L2...
+Complete; host elapsed seconds: 101
+gpu_tot_sim_cycle = 17481
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2239.3704
+Running gemm with 6.25 MiB L2...
+Complete; host elapsed seconds: 97
+gpu_tot_sim_cycle = 17448
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2243.6057
+Running gemm with 12.5 MiB L2...
+Complete; host elapsed seconds: 99
+gpu_tot_sim_cycle = 17331
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2258.7520
+Running gemm with 25 MiB L2...
+Complete; host elapsed seconds: 103
+gpu_tot_sim_cycle = 17331
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2258.7520
+Running gemm with 50 MiB L2...
+Complete; host elapsed seconds: 103
+gpu_tot_sim_cycle = 17331
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2258.7520
+Running gemm with 100 MiB L2...
+Complete; host elapsed seconds: 102
+gpu_tot_sim_cycle = 17331
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2258.7520
+Running stencil with 0.78125 MiB L2...
+Complete; host elapsed seconds: 77
+gpu_tot_sim_cycle = 20869
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    3911.3958
+Running stencil with 1.5625 MiB L2...
+Complete; host elapsed seconds: 75
+gpu_tot_sim_cycle = 20921
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    3901.6738
+Running stencil with 3.125 MiB L2...
+Complete; host elapsed seconds: 75
+gpu_tot_sim_cycle = 20809
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    3922.6738
+Running stencil with 6.25 MiB L2...
+Complete; host elapsed seconds: 76
+gpu_tot_sim_cycle = 20656
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    3951.7292
+Running stencil with 12.5 MiB L2...
+Complete; host elapsed seconds: 73
+gpu_tot_sim_cycle = 17918
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    4555.5820
+Running stencil with 25 MiB L2...
+Complete; host elapsed seconds: 73
+gpu_tot_sim_cycle = 17761
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    4595.8516
+Running stencil with 50 MiB L2...
+Complete; host elapsed seconds: 73
+gpu_tot_sim_cycle = 17761
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    4595.8516
+Running stencil with 100 MiB L2...
+Complete; host elapsed seconds: 73
+gpu_tot_sim_cycle = 17761
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    4595.8516
+All 24 simulations completed. Results: results/
+
+real	26m25.460s
+user	25m37.397s
+sys	0m33.270s
++ date
+Thu Dec 17 23:45:34 UTC 2026
