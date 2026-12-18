@@ -1,0 +1,139 @@
++ cd /shared/home/nos673/workspace/simulators_part_3
++ source /shared/home/nos673/169291/accel-sim/activate.sh
+++ export ACCEL_SIM_HOME=/shared/courseSharedFolders/169291outer/169291/accel-sim
+++ ACCEL_SIM_HOME=/shared/courseSharedFolders/169291outer/169291/accel-sim
+++ export PATH=/shared/courseSharedFolders/169291outer/169291/accel-sim/bin:/shared/courseSharedFolders/169291outer/169291/accel-sim/bin:/shared/home/nos673/.local/bin:/opt/amazon/openmpi/bin:/opt/amazon/efa/bin:/shared/home/nos673/.local/bin:/shared/home/nos673/miniforge3/bin:/shared/home/nos673/miniforge3/condabin:/opt/amazon/openmpi/bin:/opt/amazon/efa/bin:/usr/share/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/sbin:/bin:/opt/aws/bin:/opt/parallelcluster/pyenv/versions/3.14.2/envs/awsbatch_virtualenv/bin:/opt/slurm/bin:/opt/parallelcluster/pyenv/versions/3.14.2/envs/awsbatch_virtualenv/bin:/opt/slurm/bin:/shared/software/bin
+++ PATH=/shared/courseSharedFolders/169291outer/169291/accel-sim/bin:/shared/courseSharedFolders/169291outer/169291/accel-sim/bin:/shared/home/nos673/.local/bin:/opt/amazon/openmpi/bin:/opt/amazon/efa/bin:/shared/home/nos673/.local/bin:/shared/home/nos673/miniforge3/bin:/shared/home/nos673/miniforge3/condabin:/opt/amazon/openmpi/bin:/opt/amazon/efa/bin:/usr/share/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/sbin:/bin:/opt/aws/bin:/opt/parallelcluster/pyenv/versions/3.14.2/envs/awsbatch_virtualenv/bin:/opt/slurm/bin:/opt/parallelcluster/pyenv/versions/3.14.2/envs/awsbatch_virtualenv/bin:/opt/slurm/bin:/shared/software/bin
++ hostname
+general-dy-general-cr-1
++ date
+Thu Dec 17 23:19:09 UTC 2026
++ ./run-bandwidth-sweep.sh
+Running gemv at 0.25x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 53
+gpu_tot_sim_cycle = 45204
+gpu_tot_sim_insn = 12714425
+gpu_tot_ipc =     281.2677
+Running gemv at 0.5x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 37
+gpu_tot_sim_cycle = 27731
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     458.4914
+Running gemv at 1x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 28
+gpu_tot_sim_cycle = 19150
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     663.9387
+Running gemv at 1.5x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 28
+gpu_tot_sim_cycle = 17780
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     715.0970
+Running gemv at 2x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 28
+gpu_tot_sim_cycle = 16959
+gpu_tot_sim_insn = 12714426
+gpu_tot_ipc =     749.7156
+Running gemm at 0.25x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 140
+gpu_tot_sim_cycle = 30287
+gpu_tot_sim_insn = 39146431
+gpu_tot_ipc =    1292.5160
+Running gemm at 0.5x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 105
+gpu_tot_sim_cycle = 18757
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2087.0305
+Running gemm at 1x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 102
+gpu_tot_sim_cycle = 17428
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2246.1804
+Running gemm at 1.5x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 103
+gpu_tot_sim_cycle = 17439
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2244.7637
+Running gemm at 2x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 103
+gpu_tot_sim_cycle = 17549
+gpu_tot_sim_insn = 39146432
+gpu_tot_ipc =    2230.6931
+Running stencil at 0.25x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 129
+gpu_tot_sim_cycle = 42652
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    1913.7888
+Running stencil at 0.5x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 94
+gpu_tot_sim_cycle = 28029
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    2912.2310
+Running stencil at 1x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 82
+gpu_tot_sim_cycle = 22631
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    3606.8630
+Running stencil at 1.5x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 85
+gpu_tot_sim_cycle = 22032
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    3704.9255
+Running stencil at 2x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 83
+gpu_tot_sim_cycle = 21512
+gpu_tot_sim_insn = 81626920
+gpu_tot_ipc =    3794.4832
+Running copy at 0.25x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 514
+gpu_tot_sim_cycle = 119515
+gpu_tot_sim_insn = 62914560
+gpu_tot_ipc =     526.4156
+Running copy at 0.5x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 263
+gpu_tot_sim_cycle = 61850
+gpu_tot_sim_insn = 62914560
+gpu_tot_ipc =    1017.2120
+Running copy at 1x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 169
+gpu_tot_sim_cycle = 33763
+gpu_tot_sim_insn = 62914560
+gpu_tot_ipc =    1863.4174
+Running copy at 1.5x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 143
+gpu_tot_sim_cycle = 25370
+gpu_tot_sim_insn = 62914560
+gpu_tot_ipc =    2479.8801
+Running copy at 2x DRAM clock with 3.125 MiB L2...
+Complete; host elapsed seconds: 139
+gpu_tot_sim_cycle = 23459
+gpu_tot_sim_insn = 62914560
+gpu_tot_ipc =    2681.8943
+run,l2_mib,cycles,modeled_us,DRAM_reads,global_read_misses,host_seconds
+copy-dram-0.25x,3.125,119515,60.361111,524288,524288,514
+copy-dram-0.5x,3.125,61850,31.237374,524288,524288,263
+copy-dram-1.5x,3.125,25370,12.813131,524288,524288,143
+copy-dram-1x,3.125,33763,17.052020,524288,524288,169
+copy-dram-2x,3.125,23459,11.847980,524288,524288,139
+gemm-dram-0.25x,3.125,30287,15.296465,140956,184978,140
+gemm-dram-0.5x,3.125,18757,9.473232,126232,185935,105
+gemm-dram-1.5x,3.125,17439,8.807576,126204,184283,103
+gemm-dram-1x,3.125,17428,8.802020,126192,184999,102
+gemm-dram-2x,3.125,17549,8.863131,126212,184978,103
+gemv-dram-0.25x,3.125,45204,22.830303,257040,257040,53
+gemv-dram-0.5x,3.125,27731,14.005556,257196,257196,37
+gemv-dram-1.5x,3.125,17780,8.979798,257196,257196,28
+gemv-dram-1x,3.125,19150,9.671717,257196,257196,28
+gemv-dram-2x,3.125,16959,8.565152,257196,257196,28
+stencil-dram-0.25x,3.125,42652,21.541414,125364,128373,129
+stencil-dram-0.5x,3.125,28029,14.156061,127237,130159,94
+stencil-dram-1.5x,3.125,22032,11.127273,127774,130738,85
+stencil-dram-1x,3.125,22631,11.429798,127700,130664,82
+stencil-dram-2x,3.125,21512,10.864646,127790,130770,83
+All 20 simulations completed. Results: results-bandwidth/summary.csv
+
+real	40m29.208s
+user	39m39.392s
+sys	0m29.372s
++ date
+Thu Dec 17 23:59:38 UTC 2026

@@ -1,0 +1,4 @@
+JobID           JobName               Start                 End    Elapsed      State        NodeList 
+------------ ---------- ------------------- ------------------- ---------- ---------- --------------- 
+34030        lab6-run-+ 2026-12-17T23:19:08 2026-12-17T23:45:34   00:26:26  COMPLETED general-dy-gen+ 
+34031        lab6-run-+ 2026-12-17T23:19:08 2026-12-17T23:59:38   00:40:30  COMPLETED general-dy-gen+ 

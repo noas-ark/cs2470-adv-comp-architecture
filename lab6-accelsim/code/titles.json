@@ -1,0 +1,22 @@
+{
+ "cycles": [
+  "GEMV speeds up 1.38x with a bigger L2, stencil 1.17x, GEMM only 1.06x",
+  "Simulated cycles per run. 8 L2 capacities, only the L2 set count changes; simple DRAM model; inputs preloaded into L2."
+ ],
+ "cycles_panels": [
+  "Each workload levels off once its data stops being evicted: GEMM at 12.5 MiB, GEMV and stencil at 25",
+  "Same 24 runs as the combined plot, one panel per workload so the y-axis can zoom in. Speedup = cycles at 0.78 MiB / cycles at 100 MiB."
+ ],
+ "reads": [
+  "GEMV's DRAM reads fall to zero at 25 MiB; GEMM and stencil stop at a floor",
+  "DRAM read requests (32 B sectors) per run. GEMV's 8 MiB matrix is 262,144 sectors; GEMM and stencil keep 49,152 and 32,352."
+ ],
+ "q3": [
+  "Cutting DRAM reads barely cuts cycles: GEMM sheds 79% of its reads and 6% of its time",
+  "Each point is 1 L2 capacity, normalized to the 0.78 MiB run of the same workload. Points above the dashed line gain less than proportionally."
+ ],
+ "q5": [
+  "Only COPY follows DRAM bandwidth: 2x the clock gives COPY 1.44x and GEMM nothing",
+  "L2 fixed at 3.125 MiB, detailed DRAM model, DRAM clock 0.25x to 2x of 3106 MHz. Speedup = cycles at 1x / cycles."
+ ]
+}
