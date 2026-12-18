@@ -8,28 +8,28 @@ Code and data: [github.com/noas-ark/cs2470-adv-comp-architecture/tree/main/lab6-
 
 Raw simulator output from the cluster run: [`runs/results/`](runs/results/) (L2 sweep) and [`runs/results-bandwidth/`](runs/results-bandwidth/) (DRAM sweep), 1 `simulation.log` per run, plus the slurm job logs in [`runs/`](runs/)
 
-We're trying to figure out 3 questions about a GPU's memory hierarchy:
+We aim to address three questions regarding a GPU's memory hierarchy:
 
-1. If you give a GPU a bigger L2 cache, which workloads get faster, and at what size does it stop helping?
-2. When a bigger cache removes DRAM traffic, why doesn't run time fall by the same amount?
-3. Which workloads actually care about DRAM bandwidth, and why doesn't doubling it halve the time?
+1. If a GPU is equipped with a larger L2 cache, which workloads see a performance boost, and at what size does further increasing the cache capacity yield no additional benefit?
+2. Why does execution time not decrease proportionally when a larger cache reduces data traffic to the DRAM?
+3. For which workloads is DRAM bandwidth truly critical, and why does doubling the bandwidth not result in halving the execution time?
 
-These matter because L2 capacity and DRAM bandwidth are 2 of the most expensive lines on a GPU's bill of materials (die area for the first, HBM stacks for the second), and this lab is the cheapest way to see what each one buys.
+These questions are significant because L2 capacity and DRAM bandwidth are two of the most expensive components in a GPU's bill of materials (L2 capacity consumes chip area, while DRAM bandwidth requires HBM stacks). This lab offers the most cost-effective way to determine the specific value provided by each of these components.
 
 ## Background (mostly for me to make sure I understood)
 
 ### What Accel-Sim is doing
 
-Accel-Sim is **trace-driven**. Someone ran each kernel once on a real NVIDIA GPU and recorded every machine instruction (SASS) each warp executed, including every memory address. Accel-Sim replays that recording through GPGPU-Sim's cycle-level timing model of a GPU we describe in a config file. So the *instruction stream* is fixed (same instructions, same addresses, same launch geometry) and only the *hardware* changes. That is what lets us change the L2 without recompiling anything.
+Accel-Sim is **trace-based**. Each kernel is executed once on an actual NVIDIA GPU, during which all machine instructions (SASS), including every memory address accessed by the respective warps, are recorded. Accel-Sim then replays this trace through the cycle-accurate timing model of GPGPU-Sim, with the GPU configuration defined in a separate file. Consequently, the *instruction stream* (the instructions, addresses, and launch geometry) remains constant, while only the *hardware* configuration is varied. This allows us to adjust the L2 cache size without the need to recompile the code.
 
-Two consequences worth keeping in mind:
+Two aspects should be noted here:
 
-- It runs on CPUs. Every number here is **simulated cycles**, i.e. what the modeled GPU would take, not how long the simulator ran. The simulator took 19 seconds to 8.6 minutes per run on the cluster, while the modeled kernels take 7 to 60 microseconds.
-- It is deterministic for a given trace and config, so there are no error bars to report. A difference of 1 cycle is a real difference in the model (whether it would survive on real hardware is a separate question).
+- The simulation runs on CPUs. All values provided here refer to **simulated cycles**, that is, the time the modeled GPU would take to execute the operations, rather than the time the simulator itself required to perform the computation. While the simulator took between 19 seconds and 8.6 minutes per run on the cluster, the execution time for the modeled kernels ranges from 7 to 60 microseconds.
+- Since the procedure is deterministic for a given trace and a fixed configuration, there are no error bars. A difference of one cycle represents an actual difference within the model (whether this would manifest the same way on actual hardware is a separate question).
 
 ### The GPU being modeled
 
-The configs describe an H100-class part. I pulled these from `configs/l2-3.125MiB.config`:
+The configurations are based on an H100-class model. I have taken these from `configs/l2-3.125MiB.config`:
 
 | Setting | Value |
 | --- | --- |
@@ -39,56 +39,56 @@ The configs describe an H100-class part. I pulled these from `configs/l2-3.125Mi
 | Clocks (core : interconnect : L2 : DRAM) | 1980 : 3960 : 3960 : 3106 MHz |
 | Fixed L2 latency | 237 cycles (`-gpgpu_l2_rop_latency`) |
 
-L2 capacity is `80 slices x sets x 128 B x 20 ways`. The sweep only changes the number of sets per slice, 4 at 0.78125 MiB up to 512 at 100 MiB, which is why the capacities are the odd powers of 2 times 0.78125. The config files say this in their first line (`# Total L2: 100 MiB = 80 subpartitions x 512 sets x 128 bytes x 20 ways`).
+The L2 cache capacity is `80 slices x sets x 128 B x 20 ways`. The sweep varies only the number of sets per slice, ranging from 4 (at 0.78125 MiB) to 512 (at 100 MiB). Consequently, the capacities are calculated as powers of two multiplied by 0.78125. This is noted in the first line of the configuration files (`# Total L2: 100 MiB = 80 subpartitions x 512 sets x 128 bytes x 20 ways`).
 
-*Method:* the peak DRAM bandwidth I use later is derived from the same file, not looked up: 40 channels x 8 B bus x 2 transfers per DRAM clock (`-dram_data_command_freq_ratio 2`) x 3106 MHz = **1.99 TB/s** at 1x. COPY at 0.25x reaches 93% of that number (Q5), which is the sanity check that the derivation is right.
+*Method:* The maximum DRAM bandwidth I use later is derived from the same file (rather than being looked up from an external source): 40 channels x 8-byte bus width x 2 transfers per DRAM clock cycle (`-dram_data_command_freq_ratio 2`) x 3106 MHz = **1.99 TB/s** at 1x. For the COPY operation (at 0.25x), 93% of this value is achieved (Q5), a sanity check confirming that the derivation is correct.
 
 ### What a "DRAM read" is here
 
-The simulator counts DRAM reads in **32 B sectors**, not bytes and not 128 B lines. So the 8 MiB GEMV matrix is 8 x 2^20 / 32 = **262,144 sectors**, and the GEMV run at the smallest L2 reports 262,036 DRAM reads. That near-match is how I know the unit, and it already says something: at 0.78 MiB the entire matrix comes from DRAM.
+The simulator counts DRAM read accesses in units of **32-byte sectors** (rather than in bytes or 128-byte cache lines). So the 8 MiB GEMV matrix is 8 x 2^20 / 32 = **262,144 sectors**, and the GEMV run with the smallest L2 cache size records 262,036 DRAM read accesses. This near-exact correspondence points to the counting unit used and also provides an important insight: at a capacity of 0.78 MiB, the entire matrix is loaded from DRAM.
 
 ### Working set, reuse, and the preload
 
-A bigger cache helps only data that is (a) used more than once and (b) still in the cache the next time it is used. This figure puts the 4 workloads' footprints against the 8 capacities, next to how often each input element is used:
+A larger cache is only advantageous if data is (a) used multiple times and (b) still present in the cache when it is reused. The following figure compares the memory footprint of the four workloads against the eight cache capacities and also illustrates the frequency with which the respective input elements are used:
 
 ![Which inputs fit in which L2, and how often each is reused](images/l2_footprint_explained.png)
 
-The lab adds a twist that changes how to read everything: **the inputs are preloaded into L2 before the kernel starts** (the starter README: "Recorded input copies preload L2 before kernel execution, so these are not cold-cache experiments"). So even GEMV's matrix, which is read exactly once, can be served entirely from L2 if the whole thing survives in the cache until it is read. Without the preload, GEMV would get nothing from a bigger L2 except the vector.
+The lab includes a specific feature that significantly influences the interpretation of the results: **the input data is loaded into the L2 cache before the kernel begins execution** (as stated in the starter README: "Recorded input copies preload L2 before kernel execution, so these are not cold-cache experiments"). Consequently, even the matrix in a GEMV operation, which is read only once, can be supplied entirely from the L2 cache, provided it remains there until the moment of the read access. Without this preloading, a GEMV operation would derive no benefit whatsoever from a larger L2 cache (with the exception of the vector).
 
 ### Why a cache slightly smaller than a stream gets almost nothing
 
-This turned out to matter for GEMV. If you read an array in order and the cache holds, say, 80% of it, you might expect 80% hits. Under LRU you get close to 0%. If the preload wrote the array in order, then by the time the kernel reads element 0, the preload has already pushed element 0 out to make room for the tail. Each miss then evicts the oldest line, which is exactly the next one the kernel needs. The cache only starts paying once the whole stream fits. That is the classic LRU cliff, and GEMV's hit rate in Part III follows it almost exactly.
+This detail is significant for the GEMV operation. If one were to read through an array sequentially with a cache capable of holding, for example, 80% of that array, one might expect an 80% hit rate. However, when using the LRU (Least Recently Used) replacement policy, the hit rate is actually close to 0%. If the array has been preloaded into the cache in the same order, then by the time the kernel accesses the first element (element 0), that element has already been evicted from the cache to make room for subsequent data. Every cache miss then results in the removal of the oldest cache line, which is precisely the line the kernel needs next. The cache only provides a genuine advantage when the entire data stream can fit within it. This is the classic "LRU cliff," and the hit rate for the GEMV operation in Part III follows this pattern almost exactly.
 
 ### Two DRAM models
 
-The L2 sweep uses GPGPU-Sim's **simple** DRAM model (`-gpgpu_simple_dram_model 1`), a fixed-latency, fixed-bandwidth pipe. The DRAM sweep switches to the **detailed** model (`0`), which simulates banks, row activations and command timing in DRAM cycles. The handout notes that this means changing the DRAM clock changes both bandwidth and timing. It also means the 2 sweeps do not give the same answer for the same hardware (see the aside in Q5).
+The L2 sweep uses the **simple** DRAM model from GPGPU-Sim (`-gpgpu_simple_dram_model 1`), which functions as a pipeline with fixed latency and fixed bandwidth. The DRAM sweep switches to the **detailed** model (`0`), which simulates memory banks, row activations, and command timings in terms of DRAM cycles. As the handout explains, changing the DRAM clock frequency therefore changes both bandwidth and timing. This also means that the two sweeps do not yield identical results for the same hardware (see the aside in Q5).
 
 ## Setup
 
-- **Cluster:** HUIT academic cluster through Open OnDemand. Interactive shell on node `general-dy-general-cr-1` (slurm job 34029) via `srun -p general -c 8 --mem=16G --pty bash`. The 2 sweeps ran as batch jobs on the same node: **job 34030** (L2 sweep, 26 min 26 s) and **job 34031** (DRAM sweep, 40 min 30 s), both `COMPLETED` per `sacct` ([`runs/sacct.txt`](runs/sacct.txt)). CPU only, no GPU involved
-- **Simulator:** the shared course install (`source ~/169291/accel-sim/activate.sh`), an Apptainer container on Ubuntu 24.04 / CUDA 12.8. Pinned revisions from the install's README: **Accel-Sim `7ba54ded60c4ba0083410c37d22d719166acd6dc`**, **GPGPU-Sim `4195dd4f229cbf03f4f38c49139ae94d01d23f03`**
-- **Traces:** BF16 cuBLAS traces for GEMV and GEMM, FP32 traces for stencil and COPY, from the shared install. The kernels the traces contain: GEMV is `nvjet_tss_64x8_64x16_4x1_v_bz_TNT` (grid 4x8 = **32 CTAs**, 384 threads), GEMM is `nvjet_tst_128x64_64x8_1x2_h_bz_TNT` (128 CTAs), stencil is `stencil<0>` (512 CTAs of 256), COPY is `copy_kernel` (16,384 CTAs of 256)
-- **Inputs:** the stock starter configs, unedited. I ran the handout's scripts as given (`./run-sweep.sh`, `./run-bandwidth-sweep.sh`) inside sbatch wrappers ([`runs/*.sbatch`](runs/)) so the runs would survive the browser shell disconnecting
-- **What I report:** `gpu_tot_sim_cycle` (simulated core-clock cycles) for performance and `total dram reads` for memory traffic, the same 2 counters the course's `summarize.py` reads. `code/parse_runs.py` re-parses every log and also pulls L2 hit rate, DRAM writes and average memory latency. It cross-checks itself against `summarize.py`'s CSVs: **44/44 rows match** on cycles and DRAM reads
-- **Files:** [`l2_sweep.csv`](l2_sweep.csv) and [`dram_sweep.csv`](dram_sweep.csv) are the parsed results, `code/plot_*.py` draw every figure, and `code/starter/` keeps a copy of the run scripts and configs as they were on the cluster
+- **Cluster:** HUIT academic cluster, accessible via Open OnDemand. Interactive shell on node `general-dy-general-cr-1` (slurm job 34029) via `srun -p general -c 8 --mem=16G --pty bash`. Both sweeps were executed as batch jobs on the same node: **job 34030** (L2 sweep, 26 min 26 sec) and **job 34031** (DRAM sweep, 40 min 30 sec), both `COMPLETED` according to `sacct` ([`runs/sacct.txt`](runs/sacct.txt)). CPU-only execution, no GPU involvement
+- **Simulator:** The shared installation provided for the course (`source ~/169291/accel-sim/activate.sh`), an Apptainer container based on Ubuntu 24.04 / CUDA 12.8. Pinned revisions (as per the installation's README): **Accel-Sim `7ba54ded60c4ba0083410c37d22d719166acd6dc`**, **GPGPU-Sim `4195dd4f229cbf03f4f38c49139ae94d01d23f03`**
+- **Traces:** BF16 cuBLAS traces for GEMV and GEMM, as well as FP32 traces for stencil and COPY, taken from the shared installation. The kernels included in these traces are: GEMV `nvjet_tss_64x8_64x16_4x1_v_bz_TNT` (grid 4x8 = **32 CTAs**, 384 threads), GEMM `nvjet_tst_128x64_64x8_1x2_h_bz_TNT` (128 CTAs), stencil `stencil<0>` (512 CTAs with 256 threads each), and COPY `copy_kernel` (16,384 CTAs with 256 threads each)
+- **Input data:** The original starter configurations, left unchanged. I executed the scripts provided in the handout (`./run-sweep.sh`, `./run-bandwidth-sweep.sh`) within sbatch wrappers ([`runs/*.sbatch`](runs/)) to ensure that the runs would continue even if the connection to the browser-based shell were interrupted
+- **Metrics reported:** `gpu_tot_sim_cycle` (simulated core clock cycles) for performance and `total dram reads` for memory traffic, the same two counters the course's `summarize.py` reads. `code/parse_runs.py` re-parses all log files and additionally extracts the L2 cache hit rate, DRAM write accesses, and average memory latency. A comparison with the CSV files from `summarize.py` confirms that **44 out of 44 rows match** on cycles and DRAM read accesses
+- **Files:** [`l2_sweep.csv`](l2_sweep.csv) and [`dram_sweep.csv`](dram_sweep.csv) contain the parsed results, `code/plot_*.py` generate all figures, and `code/starter/` contains a copy of the run scripts and configurations exactly as they were used on the cluster
 
 ## Part I: Predict the effect of L2 capacity
 
-I wrote these from the handout's sizes before looking at any results, which is what the explainer figure above encodes.
+I wrote these predictions based on the sizes given in the handout, before I knew the results, which is precisely what is illustrated in the explanatory figure above.
 
-- **GEMV:** the matrix is 8 MiB and read once, so the only thing a bigger L2 can do is keep the preloaded matrix around until it is read. I expected almost no change until the matrix fits (12.5 MiB, the first size above 8 MiB), then a big drop in DRAM reads and a large speedup, since GEMV is the textbook memory-bound kernel. Flat after 12.5 MiB.
-- **GEMM:** 4 MiB of inputs, each element used 1,024 times. Reuse this high should mostly be captured by shared memory tiling inside the kernel, so I expected GEMM to be compute-bound and barely care. Some benefit until the inputs fit (6.25 MiB), then flat.
-- **Stencil:** 4 MiB input, each element used about 5 times, and the 4 neighbours of an output sit 1 row apart, so the reuse is close in time. I expected modest gains and a plateau at 6.25 MiB, maybe 12.5 MiB once the 4 MiB output also has to share the cache.
+- **GEMV:** The matrix is 8 MiB in size and is read exactly once. Consequently, a larger L2 cache can only help by keeping the preloaded matrix in the cache until it is read. I expected little change until the matrix fits entirely into the cache (12.5 MiB, the first size above 8 MiB). Beyond this point, I expected the number of DRAM read accesses to drop sharply and performance to increase significantly, as GEMV is a classic memory-bound operation, and then to stay flat beyond 12.5 MiB.
+- **GEMM:** 4 MiB of input data, with each element being used 1,024 times. Given such a high reuse rate, the majority of the reuse should be captured via tiling in shared memory within the kernel. Therefore, I expected GEMM to be compute-bound and largely insensitive to changes in cache size, with a marginal benefit until the input data fits into the cache (6.25 MiB) and constant performance thereafter.
+- **Stencil:** 4 MiB of input data, with each element being used approximately 5 times. Since the four neighbors of an output value are each located at most one row apart, the reuse occurs within a very short timeframe. I expected moderate gains, with a plateau at 6.25 MiB, potentially shifting to 12.5 MiB once the 4 MiB output also requires space in the cache.
 
 ## Part II and III: Run the sweep, collect the results
 
-**Step 1, run.** `./run-sweep.sh` inside job 34030: 24 simulations, 19 to 107 seconds each. GEMV is fastest to simulate, GEMM slowest.
+**Step 1, run.** `./run-sweep.sh` inside job 34030: 24 simulations, each lasting between 19 and 107 seconds. GEMV is the fastest to simulate, GEMM the slowest.
 
-**Step 2, summarize.** `python3 summarize.py results/*/simulation.log > results/summary.csv`, saved as [`runs/results/summary.csv`](runs/results/summary.csv), then re-parsed into `l2_sweep.csv`.
+**Step 2, summarize.** `python3 summarize.py results/*/simulation.log > results/summary.csv`, saved as [`runs/results/summary.csv`](runs/results/summary.csv) and subsequently re-parsed into `l2_sweep.csv`.
 
 **Q. Include your 24-row results table and 2 plots: simulated cycles versus L2 capacity, and DRAM read requests versus L2 capacity. Report the speedup from the smallest to the largest cache for each workload.**
 
-**GEMV speeds up 1.38x from 0.78 to 100 MiB, stencil 1.17x, GEMM 1.06x.**
+**GEMV shows a speedup of 1.38x (from 0.78 to 100 MiB), stencil 1.17x, and GEMM 1.06x.**
 
 | Workload | L2 (MiB) | Cycles | DRAM reads | Speedup vs 0.78 MiB | L2 read hit rate |
 | --- | --- | --- | --- | --- | --- |
@@ -117,21 +117,21 @@ I wrote these from the handout's sizes before looking at any results, which is w
 | Stencil | 50 | 17,761 | 32,352 | 1.175 | 54.5% |
 | Stencil | 100 | 17,761 | 32,352 | 1.175 | 54.5% |
 
-*Method:* speedup = cycles at 0.78125 MiB / cycles at that capacity, per the handout. Hit rate = `L2_cache_stats_breakdown[GLOBAL_ACC_R][HIT]` / `[TOTAL_ACCESS]` from the same log, which is extra beyond the handout's 4 columns.
+*Method:* speedup = cycles at 0.78125 MiB / cycles at that capacity, in accordance with the handout. Hit rate = `L2_cache_stats_breakdown[GLOBAL_ACC_R][HIT]` / `[TOTAL_ACCESS]` from the same log, which goes beyond the four columns the handout asks for.
 
 ![Simulated cycles vs L2 capacity, all 3 workloads](images/q2_cycles_vs_l2.png)
 
 ![DRAM read requests vs L2 capacity, all 3 workloads](images/q2_dram_reads_vs_l2.png)
 
-The combined plot squashes GEMM, so here is the same data with each workload on its own y-axis:
+In the combined graph, GEMM is barely visible, so the same data is presented here with each workload on its own y-axis:
 
 ![Simulated cycles vs L2 capacity, 1 panel per workload](images/q2_cycles_vs_l2_panels.png)
 
 **Q1. Compare your predictions with the simulation results. Which workloads benefited most from each increase in L2 capacity? Explain any differences from your predictions.**
 
-**The rank order matched (GEMV most, GEMM least), but every plateau landed 1 step later than I predicted, and GEMV's biggest gain came from the very first step, which I did not predict at all.**
+**While the ranking was correct (GEMV showing the greatest gain, GEMM the least), each plateau occurred one step later than I had predicted. And GEMV achieved its largest gain in the very first step, a result I had not expected at all.**
 
-**Step 1, who wins each doubling.** Cycles saved per step:
+**Step 1, which workload gains the most with each doubling?** Cycles saved per step:
 
 | Step (MiB) | GEMV | GEMM | Stencil | Biggest winner |
 | --- | --- | --- | --- | --- |
@@ -143,27 +143,27 @@ The combined plot squashes GEMM, so here is the same data with each workload on 
 | 25 -> 50 | 0 | 0 | 0 | none |
 | 50 -> 100 | 0 | 0 | 0 | none |
 
-Nothing changes past 25 MiB for any workload, to the cycle.
+Beyond 25 MiB, there are no further changes for any of the workloads, down to the single cycle.
 
-**Step 2, GEMV, where I was wrong twice.**
+**Step 2, GEMV, where I was wrong on two counts.**
 
-*Wrong 1: the plateau is at 25 MiB, not 12.5.* At 12.5 MiB the 8 MiB matrix should fit with 36% to spare, yet 148,816 sectors (57% of the matrix) still come from DRAM. The step to 25 MiB is what takes reads to exactly 0. My best explanation is that "fits" has to hold per set, not in total. The matrix is spread over 80 slices x 64 sets by an address hash, and every set only has 20 ways. If the hash spreads a contiguous 8 MiB unevenly, some sets get more than 20 lines, and those sets hit the LRU cliff from the Background section while the others hit 100%. 43% hit rate is what a mix like that would produce. I could not confirm this, because the log does not break hits down per slice. That is the check I would run next, with a per-set occupancy dump.
+*Wrong 1: The plateau occurs at 25 MiB, not 12.5 MiB.* At 12.5 MiB, the 8 MiB matrix should theoretically fit with a 36% buffer, yet 148,816 sectors (57% of the matrix) are still being fetched from DRAM. It is only at 25 MiB that the number of read accesses drops to exactly zero. My most plausible explanation is that the "fits" condition must be met on a per-set basis, rather than for the total capacity. The matrix is distributed via an address hash across 80 slices x 64 sets, with each set containing only 20 ways. If the hash distributes a contiguous 8 MiB block unevenly, some sets end up with more than 20 lines. These sets hit the LRU cliff (described in the Background section), while the others reach a 100% hit rate. A mix like that would produce the 43% hit rate. I could not verify this, as the log does not break down hits by slice. This would be the next step in my analysis: dumping the occupancy on a per-set basis.
 
-*Wrong 2: the biggest gain is the first step, and it is not from fewer DRAM reads.* 0.78 -> 1.56 MiB cuts GEMV's cycles by 20% (20,293 -> 16,316) while DRAM reads fall by **0.4%** (262,036 -> 261,060). So the speedup is not from reuse. The counter that does move is `L2_total_cache_reservation_fails`: 321,416 at 0.78 MiB, 104,924 at 1.56. A reservation fail is a miss that cannot get a line (or MSHR) allocated for the incoming data, so it has to retry. At 0.78 MiB each slice has 4 sets x 20 ways = 80 lines, and GEMV streaming 8 MiB fills them with in-flight misses faster than DRAM returns data. So the smallest cache is too small to even *track* the misses, before reuse comes into it at all. GEMM shows the same thing at the first step only (49,075 fails at 0.78 MiB, 0 from 1.56 up), and that is most of GEMM's gain too: 729 of its 1,110 cycles saved.
+*Wrong 2: The greatest performance gain occurs as early as the first step, and it does not result from a reduction in DRAM read accesses.* Increasing the size from 0.78 MiB to 1.56 MiB reduces the number of cycles for GEMV by 20% (from 20,293 to 16,316), while DRAM read accesses decrease by only **0.4%** (from 262,036 to 261,060). The speedup, therefore, is not due to better data reuse. The counter that does change significantly is `L2_total_cache_reservation_fails`: it drops from 321,416 (at 0.78 MiB) to 104,924 (at 1.56 MiB). A "reservation fail" occurs when no line (or MSHR entry) can be allocated for incoming data, which forces a retry. At 0.78 MiB each slice has 4 sets x 20 ways = 80 lines, and the GEMV data stream fills them with outstanding requests ("in-flight misses") faster than the DRAM can return the data. In other words, the smallest cache is too small to even *track* the misses, long before data reuse comes into play. For GEMM, this shows up only in the first step (49,075 fails at 0.78 MiB, and 0 from 1.56 MiB onwards). This also accounts for the majority of GEMM's gain: 729 out of its 1,110 cycles saved.
 
-**Step 3, GEMM, close to the prediction, for a different reason.** 1.06x total, and 66% of it is the reservation-fail step above. DRAM reads fall 4.7x (230,897 -> 49,152) while cycles barely move, which is what compute-bound looks like (Q3). It levels off at 12.5 MiB rather than 6.25, which is when the 2 MiB output also stops forcing evictions (DRAM writes go 39,552 -> 0 by 6.25 MiB, and reads take one more step).
+**Step 3, GEMM, a result close to the prediction, though for a different reason.** An overall speedup of 1.06x, with 66% of it attributable to the reservation-fail step above. DRAM read accesses drop by a factor of 4.7 (from 230,897 to 49,152), while the number of cycles remains virtually unchanged, a classic indicator of compute-bound execution (Q3). The curve levels off at 12.5 MiB (instead of 6.25 MiB), which is where the 2 MiB of output data also stops triggering evictions (DRAM write accesses fall from 39,552 to 0 by 6.25 MiB, and read accesses take one more step).
 
-One thing I cannot explain: GEMM keeps **49,152 DRAM reads at every size from 12.5 to 100 MiB**. A floor that capacity does not touch is not capacity misses. 49,152 sectors is exactly 1.5 MiB, so it looks like data that was never preloaded (and so is a compulsory miss no matter the size), but I could not identify which buffer from the log. Reporting as measured.
+There is one thing I cannot explain: for GEMM, the number of **DRAM read accesses remains constant at 49,152 for all cache sizes between 12.5 and 100 MiB**. When a floor like this persists regardless of capacity, the misses are not capacity misses. Since 49,152 sectors correspond exactly to 1.5 MiB, it appears to be data that was never preloaded (which results in a miss regardless of cache size, a so-called compulsory miss). However, the log did not provide enough information to determine which buffer this is. I am therefore reporting the value exactly as it was measured.
 
-**Step 4, stencil, the cleanest cliff.** Flat to 6.25 MiB (+52 to -153 cycles per step), then 95% of its total gain in 1 step: 6.25 -> 12.5 MiB saves 2,738 cycles. That is where input (4 MiB) *plus* output (4 MiB) first fit together. At 6.25 MiB the input fits on its own, but the kernel writes 4 MiB of output into the same cache, and those dirty lines evict input before its neighbours use it (DRAM writes 44,896 at 6.25 MiB, 4,228 at 12.5, 0 at 25). So I was right that output would matter and wrong to give it equal odds with 6.25. The stencil also has a floor: 32,352 DRAM reads (1 MiB) at every size from 25 MiB up, which I also could not trace to a buffer.
+**Step 4, stencil, the cleanest cliff.** Up to 6.25 MiB, cycles stay flat (between +52 and -153 cycles per step). Then, in a single step from 6.25 to 12.5 MiB, 95% of the total gain occurs: 2,738 cycles are saved. This is the point where the input data (4 MiB) *plus* the output data (4 MiB) first fit together. At 6.25 MiB, the input data alone would fit into the cache, but the kernel writes 4 MiB of output data into that same cache. These dirty lines evict the input data before its neighbors are used (DRAM write accesses: 44,896 at 6.25 MiB, 4,228 at 12.5 MiB, 0 at 25 MiB). My assumption that the output data would matter was correct, but I was wrong to give 6.25 MiB equal odds. The stencil also has a floor: from 25 MiB onwards, there are a constant 32,352 DRAM read accesses (1 MiB), which I also could not attribute to any specific buffer.
 
 **Q3. Does a reduction in DRAM reads lead to a proportional reduction in cycles? Use your results to discuss what else could limit performance.**
 
-**No, not for any of the 3. GEMM removes 79% of its DRAM reads and saves 6% of its cycles. GEMV removes 100% and saves 28%.**
+**No, that does not apply to any of the three. GEMM reduces DRAM read accesses by 79% and saves 6% of its cycles. For GEMV, read accesses are eliminated entirely, resulting in a 28% saving in cycles.**
 
 ![Normalized cycles vs normalized DRAM reads](images/q3_reads_vs_cycles.png)
 
-Every point sits above the dashed proportional line. GEMV even has a segment that goes the *wrong* way (the vertical drop at reads ~1.0), which is the reservation-fail step: cycles fall with no change in reads.
+Every data point lies above the dashed proportional line. In the case of GEMV, there is even a segment that runs in the *wrong* direction (the vertical drop at normalized reads of about 1.0). This is the reservation-fail step: the number of cycles decreases while the number of read accesses remains unchanged.
 
 | Workload | DRAM reads removed (0.78 -> 100 MiB) | Cycles removed | Cycles saved per DRAM read removed |
 | --- | --- | --- | --- |
@@ -171,18 +171,18 @@ Every point sits above the dashed proportional line. GEMV even has a segment tha
 | GEMM | 181,745 (79%) | 1,110 (6.0%) | 0.006 |
 | Stencil | 103,890 (76%) | 3,108 (14.9%) | 0.030 |
 
-The last column is the useful one. A DRAM read costs hundreds of cycles of latency, but removing one saves a small fraction of a cycle of total run time, because thousands of reads are in flight at once and the kernel only pays for the ones on the critical path. What else limits each one:
+The final column is the most telling. A DRAM read access incurs a latency of hundreds of cycles, but eliminating one saves only a tiny fraction of a cycle of total execution time. This is because thousands of read accesses are in flight simultaneously, and the kernel only pays for the accesses that lie on the critical path. What else limits each workload:
 
-- **GEMM is compute-bound.** 39.1 million instructions at an IPC of 2,259 from 128 CTAs, i.e. the tensor-core math is the long pole. The kernel tiles A and B through shared memory, so most of the 1,024x reuse never touches L2 in the first place. The L2 only saves the first load of each tile, which overlaps with math anyway.
-- **GEMV is latency- and parallelism-bound, not DRAM-bound, once DRAM is gone.** At 25 MiB and up, every one of its 262,400 L2 reads hits, and it still takes 14,703 cycles (7.4 us, an effective 1.1 TB/s from L2). The trace launches only **32 CTAs on a 132-SM GPU**, so 100 SMs sit idle, and an L2 hit still costs 393 cycles on average (`averagemflatency`) through the interconnect and the 237-cycle L2 pipeline. *Method:* Little's law as a sanity check: 262,400 sectors / 14,703 cycles = 17.8 sectors per cycle, x 393 cycles of latency = about 7,000 sectors in flight, roughly 18 per warp across 384 warps. That is a kernel limited by how many requests it can keep outstanding, which a bigger cache does not change.
-- **The smallest caches add a third limit: miss tracking.** Reservation fails (Q1 Step 2) are a throughput limit on the L2 itself, separate from hit rate.
-- **Stencil sits in between.** 81.6 million instructions, IPC 3,900 to 4,600, 512 CTAs. It gains the most per read removed (0.030) because it has the most write-back traffic to lose too: DRAM writes go from 81,744 to 0 alongside the reads.
+- **GEMM is compute-bound.** With 39.1 million instructions and an IPC (instructions per cycle) of 2,259 across 128 CTAs, the math performed by the tensor cores is the limiting factor. The kernel processes matrices A and B in tiles via shared memory, so most of the 1,024x reuse never even touches the L2 cache. The L2 cache only saves the first load of each tile, which overlaps with the math anyway.
+- **Once DRAM access is eliminated, GEMV is limited by latency and parallelism, no longer by the DRAM.** At L2 sizes of 25 MiB and above, all 262,400 of its L2 read accesses hit. Even so, the kernel still takes 14,703 cycles (7.4 us, an effective bandwidth of 1.1 TB/s from the L2 cache). Since the trace launches only **32 CTAs on a 132-SM GPU**, 100 SMs remain idle. An L2 cache hit still costs an average of 393 cycles (`averagemflatency`) through the interconnect and the 237-cycle L2 pipeline. *Method:* Little's law as a sanity check: 262,400 sectors / 14,703 cycles = 17.8 sectors per cycle, x 393 cycles of latency = about 7,000 sectors in flight, approximately 18 per warp across 384 warps. The kernel is therefore limited by how many requests it can keep outstanding, and increasing the cache size does not change this.
+- **With very small caches, a third limiting factor comes into play: miss tracking.** Reservation fails (Q1, Step 2) create a throughput limit within the L2 cache itself, separate from the hit rate.
+- **Stencil falls somewhere in between.** It executes 81.6 million instructions, with an IPC ranging from 3,900 to 4,600, across 512 CTAs. It gains the most per read access removed (0.030), because it also has the most write-back traffic to lose: the number of DRAM write accesses drops from 81,744 to 0 along with the read accesses.
 
-The general point: DRAM reads are only one input to time. Once a kernel has enough parallelism to hide DRAM latency, or once it is limited by math, by the L2's own latency, or by how many requests it can track, taking reads away saves much less than their raw cost.
+In summary: DRAM read accesses are only one factor influencing execution time. Once a kernel has enough parallelism to hide DRAM latency, or once it is constrained by math, by the latency of the L2 cache itself, or by how many outstanding requests it can track, eliminating read accesses saves far less time than their raw cost might suggest.
 
 **Q4. Recommend an L2 capacity for these workloads and justify your choice. What area, energy, and access-latency tradeoffs would you consider when designing a real GPU?**
 
-**12.5 MiB.** It captures 93% of GEMV's total gain, 100% of GEMM's and 95% of stencil's. Doubling to 25 MiB buys the last 409 cycles for GEMV (2.7%) and 157 for stencil (0.9%), and nothing past 25 MiB moves any workload by a single cycle.
+**12.5 MiB.** This capacity captures 93% of the total gain for GEMV, 100% for GEMM, and 95% for stencil. Doubling the capacity to 25 MiB yields the last 409 cycles (2.7%) for GEMV and 157 cycles (0.9%) for stencil, and beyond 25 MiB, the execution time of no workload drops by even a single cycle.
 
 | Capacity | Share of total gain captured: GEMV | GEMM | Stencil |
 | --- | --- | --- | --- |
@@ -191,18 +191,18 @@ The general point: DRAM reads are only one input to time. Once a kernel has enou
 | **12.5 MiB** | **93%** | **100%** | **95%** |
 | 25 MiB | 100% | 100% | 100% |
 
-I would pick 25 MiB instead only if GEMV-like kernels dominated the real mix, and with a big caveat (below). The tradeoffs I would weigh on real silicon:
+I would only opt for 25 MiB if GEMV-style kernels dominated the actual workload mix, and even then only with one important caveat (see below). Here are the tradeoffs I would weigh for real silicon:
 
-- **Area.** SRAM is the densest logic on the die and still expensive. H100 spends a large share of its die on its 50 MB L2, which is area not spent on SMs. Going 12.5 -> 25 MiB doubles the L2 area for under 3% here.
-- **Energy.** Two parts. Leakage scales with capacity and is paid every cycle whether the cache is used or not. Dynamic energy per access also rises with array size (longer bitlines and wires). The flip side is that an L2 hit costs far less energy than an HBM access, so for a memory-bound kernel a bigger L2 can *save* energy even where it barely saves time. GEMV's 262,036 avoided DRAM reads are 8 MiB of HBM traffic not paid for.
-- **Access latency.** A bigger array is physically farther away on average, so hit latency goes up. **The simulator holds L2 latency fixed at 237 cycles for every capacity in this sweep**, which makes large caches look free. A real 100 MiB L2 would be slower per hit than a 12.5 MiB one, and that would eat into, or reverse, the small gains past 12.5 MiB. This is the biggest reason I would not trust the right half of these curves as a design argument.
-- **The preload flatters big caches.** Every run starts with its inputs already in L2. In a real decode step the GEMV weight matrix is gigabytes, not 8 MiB, so it never fits, and the 1.38x GEMV gain here mostly would not exist. These workloads are also tiny: every footprint in the L2 sweep is 8 MiB of input or less, so of course nothing changes past 25 MiB. The right capacity for a real GPU depends on the working sets of real workloads, which are larger.
+- **Area.** SRAM is the most densely packed logic on a chip, and it is still costly. In the H100, the 50 MB L2 cache occupies a significant portion of the die, space that is consequently unavailable for SMs. Going from 12.5 MiB to 25 MiB doubles the L2 area for a gain of under 3% here.
+- **Energy.** This consists of two components. Leakage increases with capacity and is paid every cycle, regardless of whether the cache is being used. Dynamic energy per access also rises with the size of the array (due to longer bitlines and wires). Conversely, an L2 cache hit consumes significantly less energy than an HBM access. For memory-bound kernels, a larger L2 cache can therefore *save* energy, even where it barely saves time. The 262,036 DRAM read accesses avoided in GEMV correspond to 8 MiB of HBM traffic that is never paid for.
+- **Access latency.** A larger array is, on average, physically further away, which increases hit latency. **The simulator holds the L2 latency fixed at 237 cycles for every capacity in this sweep**, which makes large caches appear free. In reality, a 100 MiB L2 cache would be slower per hit than a 12.5 MiB one, and that would eat into, or even reverse, the small gains past 12.5 MiB. This is the biggest reason I would not rely on the right half of these curves as a design argument.
+- **Preloading makes large caches look better than they are.** Every run begins with its input data already residing in the L2 cache. In a real decode step, the GEMV weight matrix spans gigabytes, not 8 MiB, so it could never fit into the cache, and the 1.38x GEMV gain observed here would largely vanish. The workloads used here are also tiny: every input footprint in the L2 sweep is 8 MiB or less, so naturally nothing changes beyond 25 MiB. The right capacity for a real GPU depends on the working sets of real workloads, which are significantly larger.
 
-**Bonus, the general rule.** Size the L2 to the working set that actually gets reused (input *plus* output, rounded up for set conflicts), not to total data. In this lab that is 8 MiB for stencil, landing at 12.5, and 8 MiB of single-use matrix for GEMV, which only "benefits" because of the preload.
+**Bonus, the general rule.** Size the L2 cache to the working set that is actually reused (input data *plus* output data, rounded up to account for set conflicts), rather than to the total volume of data. In this lab, that is 8 MiB for stencil (landing at 12.5 MiB), and 8 MiB of single-use matrix for GEMV, which only shows a "benefit" because the data was preloaded into the cache.
 
 ## Part IV: Sweep DRAM bandwidth
 
-**Step 1, run.** `./run-bandwidth-sweep.sh` inside job 34031: L2 fixed at 3.125 MiB, detailed DRAM model, DRAM clock at 0.25x, 0.5x, 1x, 1.5x and 2x of 3106 MHz, with core, interconnect and L2 clocks held fixed. 20 simulations, 28 seconds to 8.6 minutes each (COPY at 0.25x was the slowest). The script writes [`runs/results-bandwidth/summary.csv`](runs/results-bandwidth/summary.csv).
+**Step 1, run.** `./run-bandwidth-sweep.sh` inside job 34031: L2 fixed at 3.125 MiB, detailed DRAM model, and the DRAM clock at 0.25x, 0.5x, 1x, 1.5x, and 2x of 3106 MHz, while the core, interconnect, and L2 clocks remain constant. A total of 20 simulations, each lasting between 28 seconds and 8.6 minutes (COPY at 0.25x was the slowest). The script writes [`runs/results-bandwidth/summary.csv`](runs/results-bandwidth/summary.csv).
 
 | Workload | 0.25x | 0.5x | 1x | 1.5x | 2x |
 | --- | --- | --- | --- | --- | --- |
@@ -215,15 +215,15 @@ I would pick 25 MiB instead only if GEMV-like kernels dominated the real mix, an
 | Stencil speedup | 0.53x | 0.81x | 1.00x | 1.03x | **1.05x** |
 | COPY speedup | 0.28x | 0.55x | 1.00x | 1.33x | **1.44x** |
 
-*Method:* speedup = cycles at 1x / cycles at that multiplier, per the handout, using this sweep's own 1x run as the baseline.
+*Method:* speedup = cycles at 1x / cycles at that multiplier, per the handout, with this sweep's own 1x run serving as the baseline.
 
 **Q5. Plot speedup versus DRAM clock multiplier for all 4 workloads and report each workload's speedup at 2x. Which workload is most sensitive to DRAM bandwidth? Why doesn't doubling peak bandwidth necessarily halve execution cycles?**
 
-**COPY is the most sensitive by a wide margin: 1.44x at 2x bandwidth, 0.28x at 0.25x. At 2x, GEMV gets 1.13x, stencil 1.05x, and GEMM 0.99x, i.e. nothing.**
+**COPY is by far the most sensitive: 1.44x with double the bandwidth (2x), and 0.28x with one-quarter of the bandwidth (0.25x). At 2x, GEMV reaches 1.13x, stencil 1.05x, and GEMM 0.99x, effectively no change.**
 
 ![Speedup vs DRAM clock multiplier](images/q5_speedup_vs_dram.png)
 
-**Step 2, explain the ranking with how much of the DRAM each one uses.** Converting each run's DRAM traffic into a fraction of the peak it could have used:
+**Step 2, explaining the ranking by how much of the DRAM each one uses.** To do this, each run's DRAM traffic is converted into a fraction of the peak it could have used:
 
 | Workload | DRAM reads (sectors) | L2 read hit rate | DRAM utilization at 0.25x | at 1x | at 2x |
 | --- | --- | --- | --- | --- | --- |
@@ -232,33 +232,33 @@ I would pick 25 MiB instead only if GEMV-like kernels dominated the real mix, an
 | Stencil | 127,700 | 8% | 57% | 27% | 14% |
 | GEMM | 126,192 | 36% | 59% | 24% | 12% |
 
-*Method:* utilization = (DRAM reads + DRAM writes) x 32 B / modeled time / peak, with modeled time = cycles / 1980 MHz and peak = 1.99 TB/s x multiplier (derivation in Background). COPY at 0.25x landing at 93% is the check that the peak derivation holds.
+*Method:* utilization = (DRAM reads + DRAM writes) x 32 B / modeled time / peak, with modeled time = cycles / 1980 MHz and peak = 1.99 TB/s x multiplier (derivation in the Background section). The fact that COPY reaches 93% at 0.25x confirms that the peak derivation holds.
 
-The ranking falls straight out of this:
+This directly results in the following ranking:
 
-- **COPY** moves the most bytes and does no math: 16 MiB in, about 10.6 MiB of write-backs out, 0% L2 hits because 16 MiB cannot fit in 3.125 MiB, and no reuse at all. At 1x it already runs DRAM at 82% of peak, so DRAM is the bottleneck, and making DRAM faster helps almost proportionally. Its 0.25x point (0.28x) sits nearly on the ideal line.
-- **GEMV** moves half as much (8 MiB) with 2 FLOPs per element, so it is memory-bound in principle. But it only uses 43% of the DRAM at 1x, because (Q3) its 32 CTAs cannot keep enough requests in flight to saturate it. Faster DRAM shortens each miss's latency, which helps a latency-bound kernel some (1.13x), but not like COPY.
-- **Stencil** reads about 4 MiB once with a little reuse and does 5 multiply-adds per point. 27% utilization at 1x, 1.05x at 2x.
-- **GEMM** reads the least per unit of work and reuses each element 1,024 times through shared memory. 24% utilization at 1x, compute-bound, so extra bandwidth goes unused. The 0.99x at 2x is a 121-cycle *slowdown*, which I read as noise in how the detailed model interleaves requests (its L2 hit rate shifts from 36% to 41% between 1x and 2x for an identical trace), not as faster DRAM hurting.
+- **COPY** transfers the largest volume of data without performing any math: 16 MiB are read in, and approximately 10.6 MiB are written back. There is a 0% L2 hit rate, as 16 MiB cannot fit into the 3.125 MiB L2 cache, and there is no data reuse whatsoever. At 1x, COPY already runs the DRAM at 82% of peak. The DRAM is the bottleneck, which is why making it faster results in a nearly proportional increase in performance. The data point at 0.25x (0.28x) lies almost exactly on the ideal line.
+- **GEMV** transfers half as much data (8 MiB) and performs 2 FLOPs per element, so it is memory-bound in principle. At 1x, however, it only uses 43% of the DRAM because (as noted in Q3) its 32 CTAs cannot keep enough requests in flight to saturate it. Faster DRAM shortens the latency of each miss, which helps a latency-bound kernel somewhat (1.13x), but the impact is not nearly as large as for COPY.
+- **Stencil** reads approximately 4 MiB once (with a little reuse) and performs 5 multiply-adds per point. Its DRAM utilization is 27% at 1x, and it gets 1.05x at 2x.
+- **GEMM** reads the least data per unit of work and reuses each element 1,024 times through shared memory. DRAM utilization is 24% at 1x. Since it is compute-bound, any extra bandwidth goes unused. The 0.99x at 2x is a 121-cycle *slowdown*, which I interpret as noise in how the detailed model interleaves requests (with an identical trace, the L2 hit rate shifts from 36% at 1x to 41% at 2x), not as faster DRAM hurting performance.
 
-Note the asymmetry for everyone except COPY: cutting bandwidth hurts much more than adding it helps. GEMM loses 42% at 0.25x but gains nothing at 2x. That says 1x already sits at or past the knee for GEMV, GEMM and stencil: they are bandwidth-starved below it and limited by something else above it.
+Note the asymmetry for every workload except COPY: reducing bandwidth hurts far more than increasing it helps. GEMM loses 42% at 0.25x but gains nothing at 2x. This suggests that 1x already sits at or past the knee for GEMV, GEMM, and stencil: below it they are starved for bandwidth, and above it they are limited by something else.
 
-**Step 3, why 2x the bandwidth does not give 2x the speed, even for COPY.** Several things in the time are not DRAM transfer time:
+**Step 3, why doubling the bandwidth does not double the speed, even for COPY.** Part of the execution time is not DRAM transfer time:
 
-1. **Only the DRAM clock changes.** Core, interconnect and L2 clocks are fixed, so every request still pays the same fixed cost to cross the interconnect and go through the 237-cycle L2 pipeline. That part of each access does not shrink. GEMV's average memory latency goes 1,706 -> 1,185 cycles from 1x to 2x, a 31% cut, not 50%.
-2. **Something else saturates.** COPY's utilization drops from 82% to 59% at 2x, so at 4 TB/s the DRAM is no longer the bottleneck. The interconnect, the L2 slices or the number of outstanding requests (MSHRs) are, all of which run on the fixed clocks. Little's law again: halving latency only doubles throughput if you can keep twice as many requests per unit time flowing, and the rest of the memory system caps that.
-3. **Parallelism.** A kernel that cannot generate enough concurrent requests (GEMV, 32 CTAs) cannot use extra bandwidth no matter how much there is.
-4. **Compute and fixed overhead.** Any time spent on math, on launch, or on the tail of the kernel where the last CTAs finish is untouched by DRAM speed. That is Amdahl's law. GEMM is almost all of this.
-5. **Peak is not achieved bandwidth.** DRAM timing (row activations, bank conflicts, read/write turnarounds) means the bus is never 100% busy. Doubling the clock doubles the peak, but the achieved number rises less.
+1. **Only the DRAM clock changes.** The core, interconnect, and L2 clocks remain constant, so every request still pays the same fixed cost to cross the interconnect and pass through the 237-cycle L2 pipeline. This part of each access does not get any faster. For GEMV, the average memory latency drops from 1,706 cycles at 1x to 1,185 cycles at 2x, a reduction of 31%, not 50%.
+2. **Something else saturates.** COPY's utilization drops from 82% to 59% at 2x, so at 4 TB/s the DRAM is no longer the bottleneck. Instead, the interconnect, the L2 slices, or the number of outstanding requests (MSHRs) limit throughput, and all of them run at fixed clock frequencies. This is where Little's law comes in again: halving latency only doubles throughput if twice as many requests per unit of time can be kept flowing, and the rest of the memory system caps exactly that.
+3. **Parallelism.** A kernel that cannot generate enough concurrent requests (GEMV, with 32 CTAs) cannot benefit from additional bandwidth, regardless of how much there is.
+4. **Compute and fixed overhead.** Time spent on math, on the kernel launch, or on the tail of the kernel (as the last CTAs finish) is unaffected by DRAM speed. This is Amdahl's law. For GEMM, almost all of the execution time falls into this category.
+5. **Peak bandwidth is not achieved bandwidth.** Because of DRAM timing (row activations, bank conflicts, and read/write turnarounds), the bus is never 100% busy. Doubling the clock frequency doubles the theoretical peak, but the achieved throughput rises less.
 
-**Aside, the 2 DRAM models disagree.** The L2 sweep at 3.125 MiB and the DRAM sweep at 1x describe the same nominal hardware, with only the DRAM model differing. They give GEMV 16,082 vs 19,150 cycles (**19% apart**), stencil 20,809 vs 22,631 (9%), and GEMM 17,481 vs 17,428 (0.3%). So the simple model is optimistic for memory-bound kernels, and numbers from the 2 sweeps should never be compared directly. Every speedup above uses a baseline from its own sweep for that reason.
+**Aside, the two DRAM models disagree.** The L2 sweep at 3.125 MiB and the DRAM sweep at 1x describe the same nominal hardware, and only the DRAM model differs. For GEMV, the results are 16,082 versus 19,150 cycles (**a 19% difference**), for stencil 20,809 versus 22,631 (9%), and for GEMM 17,481 versus 17,428 (0.3%). The simple model is therefore optimistic for memory-bound kernels, and results from the two sweeps should never be compared directly. For this reason, every speedup above is calculated relative to a baseline from its own sweep.
 
 ## Takeaway
 
-TLDR: a bigger cache and faster DRAM help a kernel only to the extent that waiting on DRAM is what limits it, and in this lab that was true for COPY and partly true for GEMV, and almost never for GEMM.
+TLDR: A larger cache and faster DRAM only speed up a kernel to the extent that its performance is actually limited by waiting on the DRAM. In this lab, that held true for COPY, partly for GEMV, and almost never for GEMM.
 
-The L2 sweep showed that capacity pays in cliffs, not slopes. Each workload sees almost nothing until its whole reused working set fits, input *plus* output, with slack for set conflicts, and then nothing after. Stencil gets 95% of its gain in 1 doubling. The exception is the very smallest cache, which is too small to even track misses in flight, and that, not reuse, was GEMV's biggest single gain. Removing DRAM reads saves far less time than the reads cost, because GEMM is compute-bound and GEMV is bound by its own lack of parallelism and by L2 latency.
+The L2 sweep showed that capacity pays off in cliffs rather than slopes. Each workload sees little benefit until its entire reused working set (input *plus* output, with slack for set conflicts) fits into the cache, and nothing after that. Stencil gets 95% of its gain in a single doubling. The exception is the smallest cache size, which is too small to even track misses in flight, and that, rather than data reuse, accounted for GEMV's single largest gain. Eliminating DRAM read accesses saves far less time than those reads cost, because GEMM is compute-bound, while GEMV is limited by its own lack of parallelism and by L2 latency.
 
-The DRAM sweep is the same lesson from the other side. COPY, which runs DRAM at 82% of peak, gets 1.44x from doubling bandwidth. GEMM, at 24%, gets nothing. Even COPY stops short of 2x because the parts of the memory system on fixed clocks become the new limit.
+The DRAM sweep offers the same lesson from the other side. COPY, which runs the DRAM at 82% of peak, gets 1.44x when the bandwidth is doubled. GEMM, at 24%, gets nothing. Even COPY stops short of 2x, as the parts of the memory system on fixed clocks become the new bottleneck.
 
-For design, I would size L2 to the reused working set of real workloads, here 12.5 MiB, and not trust the flat right half of these curves as free performance. The simulator holds L2 latency constant and preloads the inputs, and both of those make big caches look better than they would be on real silicon.
+For design purposes, I would size the L2 cache to the reused working set of real workloads, here 12.5 MiB, rather than counting on the flat right half of these curves as free performance. The simulator holds L2 latency constant and preloads the inputs, and both make large caches look better than they would be on real silicon.
